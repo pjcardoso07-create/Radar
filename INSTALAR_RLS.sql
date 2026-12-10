@@ -80,19 +80,19 @@ create index if not exists radar_records_org_collection_idx on public.radar_reco
 create index if not exists radar_members_user_active_idx on public.radar_members(user_id, active);
 
 create or replace function public.radar_is_member(target_org uuid)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = ''
 as $$ select exists (select 1 from public.radar_members m where m.org_id=target_org and m.user_id=auth.uid() and m.active=true); $$;
 
 create or replace function public.radar_is_admin(target_org uuid)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = ''
 as $$ select exists (select 1 from public.radar_members m where m.org_id=target_org and m.user_id=auth.uid() and m.active=true and m.role in ('owner','admin')); $$;
 
 create or replace function public.radar_is_owner(target_org uuid)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = ''
 as $$ select exists (select 1 from public.radar_members m where m.org_id=target_org and m.user_id=auth.uid() and m.active=true and m.role='owner'); $$;
 
 create or replace function public.radar_can_read(target_org uuid, target_collection text)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.radar_members m
@@ -112,7 +112,7 @@ as $$
 $$;
 
 create or replace function public.radar_can_write(target_org uuid, target_collection text)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.radar_members m
@@ -132,7 +132,7 @@ as $$
 $$;
 
 create or replace function public.radar_can_delete(target_org uuid, target_collection text)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.radar_members m
