@@ -1,0 +1,41 @@
+R@DAR MONITORAMENTO — VERSÃO COM SUPABASE AUTH
+
+O QUE ESTA VERSÃO ALTERA
+- Login individual com e-mail e senha pelo Supabase Auth.
+- Sessão persistente e botão Sair.
+- Sincronização dos dados com radar_records, vinculada à organização.
+- Políticas RLS para impedir acesso anônimo e separar organizações.
+- Permissões por módulo aplicadas também nas políticas do banco.
+- A tela Usuários orienta o cadastro seguro de contas pelo Supabase.
+
+ANTES DE PUBLICAR
+1. No Supabase, confirme que radar161920@gmail.com existe em Authentication > Users.
+2. Em Authentication > Providers > Email, habilite e-mail/senha.
+3. Em Authentication > URL Configuration, configure:
+   Site URL: https://pjcardoso07-create.github.io/Radar/
+   Redirect URLs: https://pjcardoso07-create.github.io/Radar/**
+4. A Publishable key pública que você já forneceu está configurada em src/config.js. Se o Supabase gerar uma nova chave, atualize esse arquivo com a nova Publishable key.
+   NÃO use service_role, secret key nem senha do banco.
+5. No SQL Editor do Supabase, execute supabase/INSTALAR_RLS.sql por inteiro.
+   O script cria a organização R@dar Monitoramento e vincula radar161920@gmail.com como proprietário.
+6. Publique o conteúdo desta pasta na raiz do repositório GitHub Pages, mantendo a estrutura:
+   index.html
+   src/app.js
+   src/config.js
+   supabase/INSTALAR_RLS.sql
+
+CADASTRAR FUNCIONÁRIOS
+1. No Supabase, abra Authentication > Users e convide/crie o e-mail do funcionário.
+2. Copie supabase/CADASTRAR_FUNCIONARIO.sql e substitua o e-mail de exemplo pelo e-mail cadastrado.
+3. Ajuste a lista JSON de permissões para os módulos que o funcionário poderá acessar e execute no SQL Editor.
+4. O funcionário entra no R@dar com o e-mail e a senha que definiu/recebeu pelo Supabase.
+
+PERMISSÕES DISPONÍVEIS
+vendedor, pedidos, produtos, catalogo, clientes, historico, financas, caixa,
+crediario, servicos, orcamentos, estatisticas, usuarios, config, delete.
+
+OBSERVAÇÕES IMPORTANTES
+- A chave Publishable é pública e pode ficar no navegador; nunca publique a service_role/secret key.
+- A tela de usuários não cria senhas no navegador: contas são criadas em Supabase Auth e depois vinculadas à organização.
+- O script SQL é obrigatório antes do primeiro login integrado; sem as tabelas e políticas, o login não terá acesso aos dados.
+- Este pacote foi validado quanto à sintaxe JavaScript e estrutura dos arquivos. A autenticação real depende de colar a Publishable key e executar o SQL no seu projeto Supabase; não é possível testar a sua conta/banco a partir daqui.
