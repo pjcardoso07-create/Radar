@@ -366,8 +366,10 @@ cfgX.nuvem=()=>`<h3>Nuvem e acesso simultâneo</h3><p class=hint>Dados sincroniz
 CU=null;
 SYNC.on=0;
 pg();
-restore().then(()=>{if(CU)setTimeout(crAlertPopup,800)});
+// Registre o evento de recuperação antes de restaurar a sessão: o Supabase pode
+// emitir PASSWORD_RECOVERY durante a inicialização do cliente.
 if(SUPA)SUPA.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){RECOVERY_MODE=true;showRecoveryForm()}if(event==='SIGNED_OUT'&&CU){CU=null;CLOUD.ready=false;lgShow('Sessão encerrada. Entre novamente.');pg()}});
+restore().then(()=>{if(CU)setTimeout(crAlertPopup,800)});
 
 // Downloads compatíveis com GitHub Pages e navegadores comuns.
 dl=async(name,data)=>{
