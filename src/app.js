@@ -331,7 +331,11 @@ async function activateSession(session){if(!session?.user)throw new Error('Sess�
 async function doLogin(ev){if(ev)ev.preventDefault();const email=$('#lu').value.trim().toLowerCase(),password=$('#lp').value;if(!email||!password)return lm('Informe e-mail e senha.');if(Date.now()<LKt)return lm('Muitas tentativas. Aguarde '+Math.ceil((LKt-Date.now())/1000)+'s');if(!SUPA)return lm('Configuração do Supabase incompleta. Confira src/config.js.');lm('Verificando acesso…');try{const {data,error}=await SUPA.auth.signInWithPassword({email,password});if(error)throw error;LKn=0;await activateSession(data.session)}catch(e){try{await SUPA.auth.signOut()}catch(_){}if(++LKn>=5){LKt=Date.now()+30000;LKn=0}$('#lp').value='';lm(e.message||'Não foi possível entrar. Confira seus dados.')}}
 function enter(me){CU=me;const e=$('#lg');e&&e.remove();navVis();pg()}
 const navVis=()=>document.querySelectorAll('#sb a[id^=n_]').forEach(a=>a.style.display=can(a.id.slice(2))?'':'none');
-async function restore(){if(!SUPA){lgShow('Configure a chave pública em src/config.js.');return}try{const {data,error}=await SUPA.auth.getSession();if(error)throw error;if(data.session)await activateSession(data.session);else lgShow('')}catch(e){CU=null;try{await SUPA.auth.signOut()}catch(_){}lgShow(e.message||'Faça login novamente.')}}
+const isRecoveryLink=()=>/type=recovery/i.test(location.hash+' '+location.search);
+function showRecoveryForm(message=''){RECOVERY_MODE=true;let root=$('#lg');if(!root){lgShow('');root=$('#lg')}root.innerHTML=`<form class=lgc id=recoveryForm><img src="${LOGO}" alt="Logo"><h2>Nova senha</h2><p class=hint style="margin:0">Defina uma nova senha para sua conta R@dar.</p><input id=rp1 type=password placeholder="Nova senha (mínimo 8 caracteres)" autocomplete=new-password minlength=8 required><input id=rp2 type=password placeholder="Confirme a nova senha" autocomplete=new-password minlength=8 required><button class=p type=submit>Salvar nova senha</button><p id=lm class=hint>${E(message)}</p></form>`;$('#recoveryForm').onsubmit=saveRecoveredPassword}
+let RECOVERY_MODE=false;
+async function saveRecoveredPassword(ev){if(ev)ev.preventDefault();const p1=$('#rp1')?.value||'',p2=$('#rp2')?.value||'';if(p1.length<8)return lm('A senha precisa ter pelo menos 8 caracteres.');if(p1!==p2)return lm('As senhas não conferem.');lm('Atualizando senha…');try{const {error}=await SUPA.auth.updateUser({password:p1});if(error)throw error;const {data,error:se}=await SUPA.auth.getSession();if(se)throw se;RECOVERY_MODE=false;history.replaceState({},document.title,location.pathname+location.search);if(data.session)await activateSession(data.session);else lgShow('Senha atualizada. Entre com a nova senha.')}catch(e){lm(e.message||'Não foi possível atualizar a senha.')}} 
+async function restore(){if(!SUPA){lgShow('Configure a chave pública em src/config.js.');return}try{const {data,error}=await SUPA.auth.getSession();if(error)throw error;if(data.session){if(isRecoveryLink()||RECOVERY_MODE)showRecoveryForm();else await activateSession(data.session)}else if(isRecoveryLink())showRecoveryForm('O link não criou uma sessão válida. Solicite outro e-mail de recuperação.');else lgShow('')}catch(e){CU=null;try{await SUPA.auth.signOut()}catch(_){}lgShow(e.message||'Faça login novamente.')}}
 async function logout(m){CU=null;CLOUD.ready=false;try{if(SUPA)await SUPA.auth.signOut()}catch(e){}$('#md').classList.remove('on');lgShow(m||'');pg()}
 function chkSess(){if(!CU)return;}
 const noAcc=()=>'<div class=em><b>Sem acesso</b>Peça ao administrador para liberar esta área.</div>';
@@ -363,7 +367,7 @@ CU=null;
 SYNC.on=0;
 pg();
 restore().then(()=>{if(CU)setTimeout(crAlertPopup,800)});
-if(SUPA)SUPA.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'&&CU){CU=null;CLOUD.ready=false;lgShow('Sessão encerrada. Entre novamente.');pg()}});
+if(SUPA)SUPA.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){RECOVERY_MODE=true;showRecoveryForm()}if(event==='SIGNED_OUT'&&CU){CU=null;CLOUD.ready=false;lgShow('Sessão encerrada. Entre novamente.');pg()}});
 
 // Downloads compatíveis com GitHub Pages e navegadores comuns.
 dl=async(name,data)=>{
