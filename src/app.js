@@ -537,70 +537,96 @@ cloudPull=syncPull;
 cfgX.nuvem=()=>`<h3>Nuvem e acesso simultâneo</h3><p class=hint>Dados sincronizados com Supabase e isolados por organização. O acesso depende de uma sessão autenticada e de um vínculo ativo em radar_members.</p><p id=cs class=hint>${E(CS)}</p><div class="ac l"><button class=p onclick="SYNC.last={};cloudPush(0)">Enviar tudo agora</button><button class=g onclick=syncPull()>Atualizar da nuvem</button></div><h3 style="margin-top:20px">Backup</h3><div class="ac l"><button class=g onclick=bkp()>Baixar backup (.json)</button></div><label class=f style="margin-top:10px">Restaurar backup<input type=file accept=.json onchange=rbk(this)></label>`;
 
 
-/* ===== Integrações: orçamento direto do PDV e documentos padronizados ===== */
-let quoteMode=false;
+
+/* ===== Orçamento rápido no carrinho do Vendedor: cupom térmico 80 mm ===== */
+let quoteMode=false,quoteCustomer={nome:'',tel:'',doc:'',end:''};
 {
  const pv=P.vendedor;
  P.vendedor=()=>{
   let h=pv();
-  h=h.replace('<option value="">Categorias</option>','<option value="">Categorias</option><option value="__orcamento__" '+(quoteMode?'selected':'')+'>Orçamento (sem movimentar estoque)</option>');
-  h=h.replace('onchange="catf=this.value;pg()"','onchange="quoteMode=this.value===\'__orcamento__\';catf=quoteMode?\'\':this.value;pg()"');
-  h=h.replace('<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>',quoteMode?'<button class=p onclick="quoteSaveFromCart()">Criar orçamento</button><button class="g s" onclick="cart=[];disc=0;cli=null;pg()">Limpar seleção</button>':'<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>');
-  if(quoteMode)h=h.replace('Clique nos produtos para adicioná-los à venda','Modo orçamento: selecione produtos sem reservar ou baixar estoque');
+  h=h.replace('<option value="">Categorias</option>','<option value="">Categorias</option><option value="__orcamento__" '+(quoteMode?'selected':'')+'>Orçamento</option>');
+  h=h.replace('onchange="catf=this.value;pg()"','onchange="quoteMode=this.value===\\'__orcamento__\\';catf=quoteMode?\\'\\':this.value;pg()"');
+  h=h.replace('<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>',
+   quoteMode?'<button class=g onclick="saveQuoteDraft()">Salvar orçamento</button><button class=p onclick="quoteFinish()">Finalizar orçamento</button>':'<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>');
+  if(quoteMode){
+   h=h.replace('Clique nos produtos para adicioná-los à venda','Modo orçamento: selecione produtos como em uma venda. Nada será baixado ou reservado no estoque.');
+   h=h.replace('</select><div class=r>Desconto', '</select><div class=r>Desconto');
+  }
   return h;
  };
 }
 {
- const pushOriginal=push;
+ const oldPush=push;
  push=(p,pr,q)=>{
-  if(!quoteMode)return pushOriginal(p,pr,q);
+  if(!quoteMode)return oldPush(p,pr,q);
   if(!cart.length)dpct=0;
   const i=cart.find(x=>x.id==p.id&&x.pr==pr);
-  i?i.q+=q:cart.push({id:p.id,n:p.n,pr,cu:p.cu||0,q});
+  i?i.q+=q:cart.push({id:p.id,n:p.n,pr,cu:p.cu||0,q,div:!!p.div});
   rd();pg();
  };
- const qtyOriginal=qty;
+ const oldQty=qty;
  qty=(k,d)=>{
-  if(!quoteMode)return qtyOriginal(k,d);
+  if(!quoteMode)return oldQty(k,d);
   const i=cart[k];if(!i)return;
   i.q+=d;if(i.q<1)cart.splice(k,1);rd();pg();
  };
 }
-function quoteSaveFromCart(){
- if(!cart.length)return T('Selecione ao menos um produto para montar o orçamento.');
- const c=S.c.find(x=>x.id==cli)||{};
- dbNew('or',{k:'or',dia:D(),cli:cli||'',nome:c.n||'',doc:c.doc||'',tel:c.tel||'',end:c.end||'',items:cart.map(i=>({...i})),val:7,desc:disc||0,cond:'Orçamento sem compromisso. Produtos sujeitos à disponibilidade no momento da aprovação.'});
+function quoteRecord(customer){
+ const now=D(),n=String(S.nor||1).padStart(4,'0'),items=cart.map(i=>({...i}));
+ const record={id:uid(),k:'or',serie:'ORC-'+now.slice(0,4)+'-'+n,dia:now,cli:customer.id||'',nome:customer.nome||'',doc:customer.doc||'',tel:customer.tel||'',end:customer.end||'',items,val:7,desc:disc||0,cond:'Orçamento sem compromisso. Não representa venda, reserva ou baixa de estoque.',stt:'Aberto'};
+ S.nor=(S.nor||1)+1;S.or.push(record);save();return record;
 }
-function docPrint(w){
- const logoPromise=logoSemFundo();
- logoPromise.then(logo=>{
-  const sv=w.k==='sv',g=S.g,items=w.items||[],subtotal=items.reduce((a,i)=>a+i.pr*i.q,0),total=tw(w);
-  const rows=items.map(i=>'<tr><td>'+E(i.q)+'</td><td>'+E(i.n)+'</td><td>'+R(i.pr)+'</td><td>'+R(i.pr*i.q)+'</td></tr>').join('');
-  const html='<!doctype html><html><head><meta charset="utf-8"><title>'+E(w.serie)+'</title><style>@page{size:A4 portrait;margin:12mm}body{font:11px Arial;color:#202536}header{display:flex;align-items:center;gap:12px;border-bottom:3px solid #e6b422;padding-bottom:10px}header img{width:58px;height:58px;object-fit:contain}h1{font-size:17px;margin:0;color:#1d2340}small{color:#596273}.kind{margin-left:auto;text-align:right;color:#1d2340;font-weight:bold}section{border:1px solid #d7dce5;border-radius:8px;padding:12px;margin:14px 0}table{width:100%;border-collapse:collapse;margin-top:16px}th{background:#1d2340;color:white}td,th{padding:8px;border:1px solid #d7dce5;text-align:left}td:first-child,td:nth-child(3),td:nth-child(4){text-align:right}.total{text-align:right;font-size:18px;font-weight:bold;background:#fff4cc;padding:12px;margin-top:12px}.foot{margin-top:28px;border-top:1px solid #ddd;padding-top:8px;font-size:9px;color:#64748b}</style></head><body><header><img src="'+logo+'"><div><h1>'+E(g.nome||'R@dar')+'</h1><small>'+E([g.raz,g.doc,g.end,g.zap].filter(Boolean).join(' · '))+'</small></div><div class="kind">'+(sv?'NOTA DE SERVIÇO':'ORÇAMENTO')+'<br>'+E(w.serie)+'<br>'+fd(w.dia)+'</div></header><section><b>CLIENTE</b><p>'+E(w.nome)+'<br>'+E([w.doc,w.tel,w.end].filter(Boolean).join(' · '))+'</p>'+(sv?'Técnico: '+E(w.tec||'—'):'Validade: '+fd(addD(w.dia,+w.val||0)))+'</section>'+(sv&&w.desc?'<p><b>Descrição do serviço:</b> '+E(w.desc)+'</p>':'')+'<table><thead><tr><th>Qtd.</th><th>Discriminação</th><th>Preço unit.</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">TOTAL: '+R(total)+'</div>'+(sv?'<p>Serviço: '+E(w.st||'Pendente')+' · Pagamento: '+E(w.pay||'A combinar')+'</p>':'<p>Condições: '+E(w.cond||'Orçamento sem compromisso.')+'</p>')+'<div class="foot">Documento comercial · Não é nota fiscal. Cardoso’sSystem · Suporte (91) 98603-0228</div></body></html>';
-  prt(html);
+function quoteFinish(){
+ if(!cart.length)return T('Selecione ao menos um produto para montar o orçamento.');
+ const c=S.c.find(x=>x.id==cli);
+ if(c){quoteShowActions(quoteRecord({id:c.id,nome:c.n,doc:c.doc,tel:c.tel,end:c.end}));return}
+ modal('Dados do cliente (opcional)',[['nome','Nome do cliente'],['tel','Telefone / WhatsApp','tel'],['doc','CPF / CNPJ'],['end','Endereço']],quoteCustomer,v=>{
+  quoteCustomer={nome:String(v.nome||'').trim(),tel:v.tel||'',doc:v.doc||'',end:v.end||''};
+  quoteShowActions(quoteRecord(quoteCustomer));
  });
 }
+function saveQuoteDraft(){
+ if(!cart.length)return T('Selecione ao menos um produto para montar o orçamento.');
+ const c=S.c.find(x=>x.id==cli);
+ const r=quoteRecord(c?{id:c.id,nome:c.n,doc:c.doc,tel:c.tel,end:c.end}:quoteCustomer);
+ T('Orçamento salvo sem movimentar o estoque.');
+ quoteShowActions(r);
+}
+function quoteLines(s){
+ const lines=recL({...s,n:s.serie,sub:s.items.reduce((a,i)=>a+i.pr*i.q,0),tot:tw(s),pay:'ORÇAMENTO',pago:0,troco:0,parc:1,u:CUN(),tipo:'quote'});
+ const out=lines.filter(x=>!(x.t==='lr'&&['Pagamento','Valor pago','Troco'].includes(x.a)));
+ const ix=out.findIndex(x=>x.t==='c'&&x.a==='RECIBO DE VENDA');
+ if(ix>=0)out[ix].a='ORÇAMENTO · SEM COMPROMISSO';
+ const totalIx=out.findIndex(x=>x.t==='lr'&&x.a==='TOTAL');
+ if(totalIx>=0)out.splice(totalIx+1,0,{t:'lr',a:'Validade',v:fd(addD(s.dia,+s.val||7))});
+ out.push({t:'c',a:'Este orçamento não confirma compra nem reserva produtos.'});
+ return out;
+}
 {
- const oldPDF=reportPDF,oldPrint=reportPrint,oldWA=reportWhatsApp;
- reportPDF=function(){
-  const rows=reportChosen();if(!rows.length)return T('Não há registros para exportar');
-  const r={t:reportTitle(),cols:reportHeaders(),rows:rows.map(x=>x.cells),foot:null};
-  pd('radar-'+slug(reportTitle())+'-'+D()+'.pdf',repPdf(r));
- };
- reportPrint=function(){
-  const rows=reportChosen();if(!rows.length)return T('Não há registros para imprimir');
-  prt(repDoc({t:reportTitle(),cols:reportHeaders(),rows:rows.map(x=>x.cells),foot:null}));
- };
- reportWhatsApp=async function(){
-  const rows=reportChosen();if(!rows.length)return T('Não há registros para compartilhar');
-  const r={t:reportTitle(),cols:reportHeaders(),rows:rows.map(x=>x.cells),foot:null};
-  const d=await repPdf(r);if(!d)return;
-  const textMsg='*'+(S.g.nome||'R@dar')+'*\\n*'+reportTitle()+'*\\n'+rows.map(x=>'• '+x.cells.slice(0,4).join(' | ')).join('\\n')+'\\n\\nTotal: '+rows.length+' registro(s).';
-  const file=new File([d.output('blob')],'radar-'+slug(reportTitle())+'.pdf',{type:'application/pdf'});
-  try{if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:reportTitle(),text:textMsg,files:[file]});return}}catch(e){if(e.name==='AbortError')return}
-  pd('radar-'+slug(reportTitle())+'-'+D()+'.pdf',d);
-  T('PDF padronizado baixado. Anexe o arquivo na conversa do WhatsApp.');
- };
+ const oldLines=recL;
+ recL=s=>s&&s.quote?quoteLines(s):oldLines(s);
+}
+function quoteThermalDoc(s){
+ const w=80;
+ return '<!doctype html><html><head><meta charset="utf-8"><title>'+E(s.serie)+'</title><style>@page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{width:74mm;margin:0 auto;font:11px/1.35 "Courier New",monospace;color:#000}.l{display:flex;justify-content:space-between;gap:4px}hr{border:0;border-top:1px dashed #000}img{width:48px;height:auto;object-fit:contain} .note{text-align:center;font-size:10px}</style></head><body><div style="text-align:center"><img src="'+LOGO+'"></div>'+quoteLines(s).map(r=>r.t==='hr'?'<hr>':r.t==='c'?'<div style="text-align:center;'+(r.k?'font-weight:bold':'')+'">'+E(r.a)+'</div>':'<div class="l" style="'+(r.k?'font-weight:bold':'')+'"><span>'+E(r.a)+'</span><span>'+E(r.v||'')+'</span></div>').join('')+'</body></html>';
+}
+function quoteThermalPdf(s){
+ const K=JP();if(!K)return;
+ const w=80,m=4,fs=8,lh=4,L=quoteLines(s);
+ const draw=d=>{let y=5;try{d.addImage(LOGO,'JPEG',w/2-8,y,16,16)}catch(e){}y+=20;d.setFont('courier','normal');d.setFontSize(fs);
+  L.forEach(r=>{if(r.t==='hr'){d.setLineDashPattern([.6,.6],0);d.line(m,y-lh/2,w-m,y-lh/2);y+=lh*.7;return}
+   d.setFont('courier',r.k?'bold':'normal');
+   if(r.t==='c'){d.splitTextToSize(r.a,w-2*m).forEach(t=>{d.text(t,w/2,y,{align:'center'});y+=lh})}
+   else{const v=r.v||'',parts=d.splitTextToSize(r.a,w-2*m-(v?v.length*fs*.22:0));parts.forEach((t,i)=>{d.text(t,m,y);if(!i&&v)d.text(v,w-m,y,{align:'right'});y+=lh})}
+  });return y+5};
+ const temp=new K({unit:'mm',format:[w,600]});const h=draw(temp);
+ const d=new K({unit:'mm',format:[w,Math.max(45,h)]});draw(d);return d;
+}
+function quoteShowActions(s){
+ window._quote=s;cart=[];disc=0;dpct=0;cli='';quoteMode=false;cartOpen=0;pg();
+ const c=s.tel?String(s.tel).replace(/\D/g,''):'',wa='https://wa.me/'+(c.length<=11&&c?'55':'')+c+'?text='+encodeURIComponent([S.g.nome,s.serie,'ORÇAMENTO · SEM COMPROMISSO','Cliente: '+(s.nome||'Não informado'),...s.items.map(i=>i.q+' x '+i.n+' — '+R(i.pr*i.q)),'Total: '+R(tw(s)),'Validade: '+fd(addD(s.dia,+s.val||7)),'Não representa venda nem reserva de estoque.'].join('\n'));
+ const html='<h3>Orçamento '+E(s.serie)+'</h3><p>Documento comercial sem compromisso. Nenhum produto foi baixado ou reservado no estoque.</p><div class="ac l"><button class="p" onclick="prt(quoteThermalDoc(_quote))">Imprimir cupom 80 mm</button><button class="g" onclick="pd(_quote.serie+\'.pdf\',quoteThermalPdf(_quote))">Baixar PDF 80 mm</button><button class="g" onclick="shareF(_quote.serie+\'.pdf\',quoteThermalPdf(_quote))">Compartilhar PDF</button><a class="g s" target="_blank" rel="noopener" style="text-decoration:none;border-radius:8px;padding:9px 14px" href="'+wa+'">WhatsApp</a><button class="g" onclick="cm();go(\\'orcamentos\\')">Ver orçamentos</button><button class="g" onclick="cm()">Fechar</button></div>';
+ show(html);
 }
 
 CU=null;
