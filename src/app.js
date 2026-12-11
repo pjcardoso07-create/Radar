@@ -22,7 +22,7 @@ function crud(k,t,fs,norm){return id=>{const o=id?S[k].find(x=>x.id==id):{};moda
 const rm=(k,id)=>ask('Deseja excluir este registro? Essa ação não pode ser desfeita.',()=>{S[k]=S[k].filter(x=>x.id!=id);save();T('Excluído')});
 const num=(v,ks)=>{ks.forEach(k=>v[k]=v[k]===''||v[k]==null?'':+v[k]);return v};
 /* produtos */
-const pf=[['n','Nome do produto *'],['cod','Código'],['cat','Categoria'],['pr','Preço de venda (R$)','number'],['cu','Preço de custo (R$)','number'],['st','Estoque atual','number'],['un','Unidade','sel',['Unidade','Metro','Kg','Hora','Serviço']],['co','No catálogo online','sel',['Sim','Não']],['img','Foto do produto','img']];
+const pf=[['n','Nome do produto *'],['cod','Código'],['cat','Categoria'],['pr','Preço de venda (R$)','number'],['cu','Preço de custo (R$)','number'],['st','Estoque atual','number'],['min','Estoque mínimo para alerta','number'],['un','Unidade','sel',['Unidade','Metro','Kg','Hora','Serviço']],['co','No catálogo online','sel',['Sim','Não']],['img','Foto do produto','img']];
 const pEd=crud('p','produto',pf,v=>{num(v,['pr','cu','st']);v.pr=v.pr||0;v.cu=v.cu||0;return v});
 let q='',catf='',cart=[],disc=0,cli='',cartOpen=0,per='all',mOff=0,ftab='pagar',cfgT='geral';
 const sub=()=>cart.reduce((a,i)=>a+i.pr*i.q,0),tot=()=>Math.max(0,sub()-disc);
@@ -388,3 +388,126 @@ dl=async(name,data)=>{
     T('Download iniciado');
   }catch(e){T('Não foi possível baixar o arquivo neste navegador');}
 };
+
+
+// ===== Central de relatórios individualizados =====
+const REPORT_TYPES = [
+ ['stock-low','Produtos com baixo estoque','Produtos cujo estoque está no limite mínimo ou abaixo dele.'],
+ ['stock-zero','Produtos sem estoque','Produtos com estoque zerado ou negativo.'],
+ ['products','Todos os produtos','Cadastro completo de produtos e estoque.'],
+ ['sales','Vendas por período','Vendas concluídas, com cliente, pagamento e total.'],
+ ['sales-items','Produtos vendidos','Itens vendidos e quantidades por venda.'],
+ ['clients','Cadastro de clientes','Dados cadastrais e saldo de cada cliente.'],
+ ['receivables','Clientes com valores em aberto','Clientes com saldo devedor no crediário.'],
+ ['expenses','Contas e despesas','Contas a pagar e contas pagas, por categoria.'],
+ ['suppliers','Despesas classificadas como fornecedor','Contas financeiras cuja categoria está marcada como Fornecedor.'],
+ ['orders','Pedidos em aberto','Pedidos salvos e ainda não finalizados.'],
+ ['users','Usuários e desempenho','Usuários cadastrados e quantidade de vendas.']
+];
+let reportType='stock-low', reportCategory='', reportFrom='', reportTo='', reportSearch='', reportSelected=new Set();
+function reportRows(){
+ const fmt=v=>v==null||v===''?'—':v, dateOk=d=>(!reportFrom||!d||d>=reportFrom)&&(!reportTo||!d||d<=reportTo);
+ let rows=[];
+ const add=(id,cells,date='',category='')=>rows.push({id:String(id),cells:cells.map(fmt),date,category:category||''});
+ if(reportType==='stock-low'||reportType==='stock-zero'||reportType==='products'){
+  S.p.forEach(p=>{const st=Number(p.st)||0,min=p.min===''||p.min==null?5:Number(p.min)||0;
+   if(reportType==='stock-low'&&!(p.st!==''&&st>0&&st<=min))return;
+   if(reportType==='stock-zero'&&!(p.st!==''&&st<=0))return;
+   add(p.id,[p.cod,p.n,p.cat,st,p.un,min,p.pr,p.cu],'',p.cat);
+  });
+ }else if(reportType==='sales'||reportType==='sales-items'){
+  S.s.forEach(v=>{if(!dateOk(v.dia))return;const c=S.c.find(x=>x.id===v.cli);
+   if(reportType==='sales')add(v.id,['#'+v.n,v.dia,v.h,c?.n||'—',v.pay,R(v.tot)],v.dia,v.pay);
+   else (v.items||[]).forEach((it,i)=>add(v.id+'-'+i,[v.dia,'#'+v.n,it.n,it.q,R(it.pr),R(it.pr*it.q),c?.n||'—'],v.dia,it.n));
+  });
+ }else if(reportType==='clients'||reportType==='receivables'){
+  S.c.forEach(c=>{if(reportType==='receivables'&&!(Number(c.sd)<0))return;add(c.id,[c.n,c.doc,c.tel,c.email,c.matricula,c.contrato,R(c.sd||0)],'',c.n)});
+ }else if(reportType==='expenses'||reportType==='suppliers'){
+  S.b.forEach(b=>{if(!dateOk(b.ven))return;if(reportType==='suppliers'&&b.cat!=='Fornecedor')return;add(b.id,[b.n,b.cat,b.ven,b.tipo,R(b.val),b.obs],b.ven,b.cat)});
+ }else if(reportType==='orders'){
+  S.o.forEach(o=>{const d=(o.d||'').slice(0,10);if(!dateOk(d))return;const c=S.c.find(x=>x.id===o.cli);add(o.id,[d,c?.n||'—',(o.items||[]).reduce((a,i)=>a+(+i.q||0),0),R((o.items||[]).reduce((a,i)=>a+(i.pr||0)*(i.q||0),0)-(o.disc||0))],d,c?.n)});
+ }else if(reportType==='users'){
+  S.u.forEach(u=>add(u.id,[u.n,u.e,u.r,S.s.filter(v=>v.u===u.n).length]));
+ }
+ const search=reportSearch.trim().toLowerCase();
+ return rows.filter(r=>(!reportCategory||r.category===reportCategory)&&(!search||r.cells.join(' ').toLowerCase().includes(search)));
+}
+function reportHeaders(){
+ return ({
+ 'stock-low':['Código','Produto','Categoria','Estoque','Unidade','Mínimo','Preço venda','Custo'],
+ 'stock-zero':['Código','Produto','Categoria','Estoque','Unidade','Mínimo','Preço venda','Custo'],
+ products:['Código','Produto','Categoria','Estoque','Unidade','Mínimo','Preço venda','Custo'],
+ sales:['Venda','Data','Hora','Cliente','Pagamento','Total'],
+ 'sales-items':['Data','Venda','Produto','Qtd.','Preço unit.','Subtotal','Cliente'],
+ clients:['Cliente','CPF/CNPJ','Telefone','E-mail','Matrícula','Contrato','Saldo'],
+ receivables:['Cliente','CPF/CNPJ','Telefone','E-mail','Matrícula','Contrato','Saldo devedor'],
+ expenses:['Conta','Categoria','Vencimento','Situação','Valor','Observação'],
+ suppliers:['Conta/Fornecedor','Categoria','Vencimento','Situação','Valor','Observação'],
+ orders:['Data','Cliente','Itens','Total'],
+ users:['Nome','E-mail','Perfil','Vendas']
+ })[reportType]||[];
+}
+function reportTitle(){return REPORT_TYPES.find(x=>x[0]===reportType)?.[1]||'Relatório'}
+function reportCategories(){return [...new Set(reportRows().map(r=>r.category).filter(Boolean))].sort()}
+function reportSelectAll(on){reportSelected=on?new Set(reportRows().map(r=>r.id)):new Set();pg()}
+function reportToggle(id,on){if(on)reportSelected.add(id);else reportSelected.delete(id);pg()}
+function reportChosen(){const rows=reportRows();return reportSelected.size?rows.filter(r=>reportSelected.has(r.id)):rows}
+function pReports(){
+ const rows=reportRows(),heads=reportHeaders(),chosen=reportChosen(),cats=reportCategories();
+ const allSelected=rows.length>0&&rows.every(r=>reportSelected.has(r.id));
+ return `<div class="card" style="margin-bottom:14px">
+ <h3 style="margin:0 0 6px">Central de relatórios</h3><p class="hint">Escolha um relatório, aplique filtros e selecione somente os registros que deseja visualizar, baixar ou compartilhar.</p>
+ <div class="fg">
+ <label class="w2">Relatório<select onchange="reportType=this.value;reportCategory='';reportSelected=new Set();pg()">${REPORT_TYPES.map(x=>`<option value="${x[0]}" ${x[0]===reportType?'selected':''}>${x[1]}</option>`).join('')}</select></label>
+ <label>Data inicial<input type="date" value="${reportFrom}" onchange="reportFrom=this.value;reportSelected=new Set();pg()"></label>
+ <label>Data final<input type="date" value="${reportTo}" onchange="reportTo=this.value;reportSelected=new Set();pg()"></label>
+ <label>Categoria / grupo<select onchange="reportCategory=this.value;reportSelected=new Set();pg()"><option value="">Todas</option>${cats.map(c=>`<option value="${E(c)}" ${c===reportCategory?'selected':''}>${E(c)}</option>`).join('')}</select></label>
+ <label>Pesquisar<input value="${E(reportSearch)}" placeholder="Nome, código ou informação" oninput="reportSearch=this.value;reportSelected=new Set();pg()"></label>
+ </div><p class="hint">${REPORT_TYPES.find(x=>x[0]===reportType)?.[2]||''} Para produtos sem mínimo cadastrado, o alerta considera 5 unidades como referência.</p>
+ <div class="ac l"><button class="g s" onclick="reportSelectAll(true)">Selecionar todos</button><button class="g s" onclick="reportSelectAll(false)">Desmarcar todos</button><button class="g s" onclick="reportSelected=new Set();reportFrom='';reportTo='';reportCategory='';reportSearch='';pg()">Limpar filtros</button></div>
+ </div>
+ <div class="kp"><div><small>Registros encontrados</small><b>${rows.length}</b></div><div><small>Selecionados para exportação</small><b>${chosen.length}</b></div><div><small>Relatório</small><b style="font-size:14px">${E(reportTitle())}</b></div></div>
+ <div class="ac l" style="margin-bottom:12px"><button class="p" onclick="reportPreview()">Visualizar selecionados</button><button class="g" onclick="reportPDF()">Baixar PDF</button><button class="g" onclick="reportCSV()">Baixar planilha CSV</button><button class="g" onclick="reportWhatsApp()">WhatsApp</button><button class="g" onclick="reportPrint()">Imprimir</button></div>
+ ${rows.length?`<div class="tw"><table class="rt"><thead><tr><th><input type="checkbox" class="sw" ${allSelected?'checked':''} onchange="reportSelectAll(this.checked)"></th>${heads.map(h=>`<th>${E(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td><input type="checkbox" class="sw" ${reportSelected.has(r.id)?'checked':''} onchange="reportToggle('${E(r.id)}',this.checked)"></td>${r.cells.map((v,i)=>`<td data-l="${E(heads[i]||'')}" >${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty('Nenhum registro encontrado','Altere o relatório ou os filtros para consultar outros dados.')}`;
+}
+function reportBuildPDF(){
+ const rows=reportChosen();if(!rows.length){T('Não há registros para exportar');return null}
+ const J=JP();if(!J)return null;const doc=new J({orientation:reportHeaders().length>6?'landscape':'portrait',unit:'mm',format:'a4'});
+ doc.setFontSize(16);doc.text(String(S.g.nome||'R@dar Monitoramento'),14,15);doc.setFontSize(12);doc.text(reportTitle(),14,23);
+ doc.setFontSize(9);doc.text('Gerado em '+new Date().toLocaleString('pt-BR')+' · Registros: '+rows.length,14,29);
+ doc.autoTable({startY:34,head:[reportHeaders()],body:rows.map(r=>r.cells.map(v=>String(v))),styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[37,133,163]},margin:{left:10,right:10}});
+ const pages=doc.internal.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8);doc.text('R@dar · '+p+'/'+pages,doc.internal.pageSize.getWidth()-28,doc.internal.pageSize.getHeight()-7)}
+ return doc;
+}
+function reportPDF(){const d=reportBuildPDF();if(d)pd('radar-'+slug(reportTitle())+'-'+D()+'.pdf',d)}
+function reportCSV(){
+ const rows=reportChosen();if(!rows.length)return T('Não há registros para exportar');
+ const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const csv='\uFEFF'+[reportHeaders(),...rows.map(r=>r.cells)].map(r=>r.map(esc).join(';')).join('\r\n');
+ dl('radar-'+slug(reportTitle())+'-'+D()+'.csv',new Blob([csv],{type:'text/csv;charset=utf-8'}));
+}
+function reportPreview(){
+ const rows=reportChosen();if(!rows.length)return T('Não há registros para visualizar');
+ const h=reportHeaders();
+ show(`<h3>${E(reportTitle())}</h3><p class=hint>${rows.length} registro(s) · ${new Date().toLocaleString('pt-BR')}</p><div class=tw style="max-height:55vh;overflow:auto"><table><thead><tr>${h.map(x=>`<th>${E(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.cells.map(v=>`<td>${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class=ac style="margin-top:14px"><button class=g onclick=cm()>Fechar</button><button class=p onclick="cm();reportPDF()">Baixar PDF</button></div>`);
+}
+function reportPrint(){
+ const rows=reportChosen();if(!rows.length)return T('Não há registros para imprimir');
+ const h=reportHeaders(),html=`<!doctype html><html><head><meta charset="utf-8"><title>${E(reportTitle())}</title><style>body{font:12px Arial;padding:20px}h2{margin-bottom:4px}small{color:#555}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #bbb;padding:6px;text-align:left}th{background:#eee}@media print{body{padding:0}}</style></head><body><h2>${E(S.g.nome||'R@dar')}</h2><b>${E(reportTitle())}</b><br><small>Gerado em ${new Date().toLocaleString('pt-BR')} · ${rows.length} registro(s)</small><table><thead><tr>${h.map(x=>`<th>${E(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.cells.map(v=>`<td>${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
+ prt(html);
+}
+async function reportWhatsApp(){
+ const rows=reportChosen();if(!rows.length)return T('Não há registros para compartilhar');
+ const textMsg='*'+(S.g.nome||'R@dar')+'*\n*'+reportTitle()+'*\n'+rows.map(r=>'• '+r.cells.slice(0,4).join(' | ')).join('\n')+'\n\nTotal: '+rows.length+' registro(s).';
+ const d=reportBuildPDF();if(!d)return;
+ const blob=d.output('blob'),file=new File([blob],'radar-'+slug(reportTitle())+'.pdf',{type:'application/pdf'});
+ try{
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:reportTitle(),text:textMsg,files:[file]});T('Compartilhamento aberto');return}
+ }catch(e){if(e.name==='AbortError')return}
+ pd('radar-'+slug(reportTitle())+'-'+D()+'.pdf',d);
+ window.open('https://wa.me/?text='+encodeURIComponent(textMsg),'_blank','noopener');
+ T('PDF baixado. Anexe o arquivo na conversa do WhatsApp.');
+}
+// O acesso à central fica disponível em qualquer módulo pelo menu lateral.
+P.relatorios=pReports;N.relatorios='Central de relatórios';MENU.relatorios='Relatórios';IC.relatorios='M3 4h17v16H3zM7 8h9M7 12h5M7 16h9';
+const reportNav=document.createElement('a');reportNav.id='n_relatorios';reportNav.tabIndex=0;reportNav.innerHTML='<svg viewBox="0 0 24 24"><path d="'+IC.relatorios+'"/></svg>Relatórios';reportNav.onclick=()=>go('relatorios');$('#sb').appendChild(reportNav);
