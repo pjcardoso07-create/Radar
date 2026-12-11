@@ -547,7 +547,7 @@ let quoteMode=false,quoteCustomer={nome:'',tel:'',doc:'',end:''};
   // Seletor Venda/Orçamento ao lado do carrinho; categorias continuam apenas como filtro de produtos.
   h=h.replace('<h3>Carrinho <span class=x', '<h3>Carrinho <select aria-label="Tipo de atendimento" style="width:auto;max-width:125px;margin-left:8px" onchange="quoteMode=this.value===\'quote\';pg()"><option value="sale" '+(!quoteMode?'selected':'')+'>Venda</option><option value="quote" '+(quoteMode?'selected':'')+'>Orçamento</option></select> <span class=x');
   h=h.replace('<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>',
-   quoteMode?'<button class=g onclick="saveQuoteDraft()">Salvar orçamento</button><button class=p onclick="quoteFinish()">Finalizar orçamento</button>':'<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>');
+   quoteMode?'<button class=p onclick="quoteFinish()">Visualizar / imprimir orçamento</button>':'<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>');
   if(quoteMode){
    h=h.replace('Clique nos produtos para adicioná-los à venda','Modo orçamento: selecione produtos como em uma venda. Nada será baixado ou reservado no estoque.');
    h=h.replace('</select><div class=r>Desconto', '</select><div class=r>Desconto');
@@ -579,10 +579,17 @@ function quoteRecord(customer){
 function quoteFinish(){
  if(!cart.length)return T('Selecione ao menos um produto para montar o orçamento.');
  const c=S.c.find(x=>x.id==cli);
- if(c){quoteShowActions(quoteRecord({id:c.id,nome:c.n,doc:c.doc,tel:c.tel,end:c.end}));return}
+ const customer=c?{id:c.id,nome:c.n,doc:c.doc,tel:c.tel,end:c.end}:quoteCustomer;
+ const openPreview=v=>{
+  const now=D(),items=cart.map(i=>({...i}));
+  const s={id:'preview-'+uid(),k:'or',serie:'ORÇAMENTO',dia:now,cli:v.id||'',nome:v.nome||'',doc:v.doc||'',tel:v.tel||'',end:v.end||'',items,val:7,desc:disc||0,cond:'Orçamento sem compromisso. Não representa venda, reserva ou baixa de estoque.',stt:'Pré-visualização',quote:true};
+  // Documento temporário: não grava em S.or, não incrementa numeração e não registra venda.
+  quoteShowActions(s);
+ };
+ if(c){openPreview(customer);return}
  modal('Dados do cliente (opcional)',[['nome','Nome do cliente'],['tel','Telefone / WhatsApp','tel'],['doc','CPF / CNPJ'],['end','Endereço']],quoteCustomer,v=>{
   quoteCustomer={nome:String(v.nome||'').trim(),tel:v.tel||'',doc:v.doc||'',end:v.end||''};
-  quoteShowActions(quoteRecord(quoteCustomer));
+  openPreview(quoteCustomer);
  });
 }
 function saveQuoteDraft(){
@@ -625,7 +632,7 @@ function quoteThermalPdf(s){
 function quoteShowActions(s){
  window._quote=s;cart=[];disc=0;dpct=0;cli='';quoteMode=false;cartOpen=0;pg();
  const c=s.tel?String(s.tel).replace(/\D/g,''):'',wa='https://wa.me/'+(c.length<=11&&c?'55':'')+c+'?text='+encodeURIComponent([S.g.nome,s.serie,'ORÇAMENTO · SEM COMPROMISSO','Cliente: '+(s.nome||'Não informado'),...s.items.map(i=>i.q+' x '+i.n+' — '+R(i.pr*i.q)),'Total: '+R(tw(s)),'Validade: '+fd(addD(s.dia,+s.val||7)),'Não representa venda nem reserva de estoque.'].join('\n'));
- const html='<h3>Orçamento '+E(s.serie)+'</h3><p>Documento comercial sem compromisso. Nenhum produto foi baixado ou reservado no estoque.</p><div class="ac l"><button class="p" onclick="prt(quoteThermalDoc(_quote))">Imprimir cupom 80 mm</button><button class="g" onclick="pd(_quote.serie+\'.pdf\',quoteThermalPdf(_quote))">Baixar PDF 80 mm</button><button class="g" onclick="shareF(_quote.serie+\'.pdf\',quoteThermalPdf(_quote))">Compartilhar PDF</button><a class="g s" target="_blank" rel="noopener" style="text-decoration:none;border-radius:8px;padding:9px 14px" href="'+wa+'">WhatsApp</a><button class="g" onclick="cm();go(&quot;orcamentos&quot;)">Ver orçamentos</button><button class="g" onclick="cm()">Fechar</button></div>';
+ const html='<h3>Orçamento '+E(s.serie)+'</h3><p>Documento comercial sem compromisso. Nenhum produto foi baixado ou reservado no estoque.</p><div class="ac l"><button class="p" onclick="prt(quoteThermalDoc(_quote))">Imprimir cupom 80 mm</button><button class="g" onclick="pd(_quote.serie+\'.pdf\',quoteThermalPdf(_quote))">Baixar PDF 80 mm</button><button class="g" onclick="shareF(_quote.serie+\'.pdf\',quoteThermalPdf(_quote))">Compartilhar PDF</button><a class="g s" target="_blank" rel="noopener" style="text-decoration:none;border-radius:8px;padding:9px 14px" href="'+wa+'">WhatsApp</a><button class="g" onclick="cm()">Fechar</button></div>';
  show(html);
 }
 
