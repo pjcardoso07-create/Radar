@@ -459,10 +459,10 @@ function pReports(){
  <h3 style="margin:0 0 6px">Central de relatórios</h3><p class="hint">Escolha um relatório, aplique filtros e selecione somente os registros que deseja visualizar, baixar ou compartilhar.</p>
  <div class="fg">
  <label class="w2">Relatório<select onchange="reportType=this.value;reportCategory='';reportSelected=new Set();reportSelectionActive=false;pg()">${REPORT_TYPES.map(x=>`<option value="${x[0]}" ${x[0]===reportType?'selected':''}>${x[1]}</option>`).join('')}</select></label>
- <label>Data inicial<input type="date" value="${reportFrom}" onchange="reportFrom=this.value;reportSelected=new Set();pg()"></label>
- <label>Data final<input type="date" value="${reportTo}" onchange="reportTo=this.value;reportSelected=new Set();pg()"></label>
- <label>Categoria / grupo<select onchange="reportCategory=this.value;reportSelected=new Set();pg()"><option value="">Todas</option>${cats.map(c=>`<option value="${E(c)}" ${c===reportCategory?'selected':''}>${E(c)}</option>`).join('')}</select></label>
- <label>Pesquisar<input value="${E(reportSearch)}" placeholder="Nome, código ou informação" oninput="reportSearch=this.value;reportSelected=new Set();pg()"></label>
+ <label>Data inicial<input type="date" value="${reportFrom}" onchange="reportFrom=this.value;reportSelected=new Set();reportSelectionActive=false;pg()"></label>
+ <label>Data final<input type="date" value="${reportTo}" onchange="reportTo=this.value;reportSelected=new Set();reportSelectionActive=false;pg()"></label>
+ <label>Categoria / grupo<select onchange="reportCategory=this.value;reportSelected=new Set();reportSelectionActive=false;pg()"><option value="">Todas</option>${cats.map(c=>`<option value="${E(c)}" ${c===reportCategory?'selected':''}>${E(c)}</option>`).join('')}</select></label>
+ <label>Pesquisar<input value="${E(reportSearch)}" placeholder="Nome, código ou informação" oninput="reportSearch=this.value;reportSelected=new Set();reportSelectionActive=false;pg()"></label>
  </div><p class="hint">${REPORT_TYPES.find(x=>x[0]===reportType)?.[2]||''} Para produtos sem mínimo cadastrado, o alerta considera 5 unidades como referência.</p>
  <div class="ac l"><button class="g s" onclick="reportSelectAll(true)">Selecionar todos</button><button class="g s" onclick="reportSelectAll(false)">Desmarcar todos</button><button class="g s" onclick="reportSelected=new Set();reportSelectionActive=false;reportFrom='';reportTo='';reportCategory='';reportSearch='';pg()">Limpar filtros</button></div>
  </div>
