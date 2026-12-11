@@ -288,7 +288,39 @@ if(k=='historico')r={t:'Relatório de vendas',cols:['Nº','Data','Dia','Hora','C
 if(k=='financas')r={t:'Relatório financeiro',cols:['Conta','Categoria','Vencimento','Situação','Valor'],rows:S.b.map(b=>[b.n,b.cat,fd(b.ven),b.tipo,R(b.val)]),foot:['','','','Total',R(sm(S.b,b=>b.val))]};
 if(k=='estatisticas'){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+mOff);const m=D(d).slice(0,7),rows=[];let tt=0;S.s.filter(s=>s.dia.startsWith(m)).forEach(s=>s.items.forEach(i=>{tt+=i.pr*i.q;rows.push([fd(s.dia),s.h,'#'+s.n,i.n,i.q,R(i.pr),R(i.pr*i.q)])}));r={t:'Itens vendidos em '+d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}),cols:['Data','Hora','Venda','Produto','Qtd','Unitário','Total'],rows,foot:['','','','','','Total',R(tt)]}}
 repUI(r)}
-['produtos','clientes','historico','financas','estatisticas'].forEach(k=>{const f=P[k];P[k]=()=>`<div class=bar style="justify-content:flex-end"><button class=g onclick="expR('${k}')">⬇ Relatório PDF / Planilha</button></div>`+f()});
+
+/* Relatório rápido: filtros primeiro, resultados e exportações somente após aplicar. */
+let quickReportType='',quickReportApplied=false;
+function quickReportOpen(){
+ quickReportType='';quickReportApplied=false;
+ reportCategory='';reportFrom='';reportTo='';reportSearch='';reportSelected=new Set();reportSelectionActive=false;
+ quickReportRender();
+}
+function quickReportChoose(v){
+ quickReportType=v;quickReportApplied=false;
+ reportType=v;reportCategory='';reportFrom='';reportTo='';reportSearch='';reportSelected=new Set();reportSelectionActive=false;
+ quickReportRender();
+}
+function quickReportApply(){if(!quickReportType)return;reportSelected=new Set();reportSelectionActive=false;quickReportApplied=true;quickReportRender()}
+function quickReportRender(){
+ const opts=REPORT_TYPES.map(x=>'<option value="'+x[0]+'" '+(x[0]===quickReportType?'selected':'')+'>'+E(x[1])+'</option>').join('');
+ const rows=quickReportApplied?reportRows():[];
+ const cats=quickReportType?reportCategories():[];
+ const details=quickReportType?'<div class="fg" style="margin-top:12px">'+
+ '<label>Data inicial<input type="date" value="'+E(reportFrom)+'" onchange="reportFrom=this.value;quickReportApplied=false"></label>'+
+ '<label>Data final<input type="date" value="'+E(reportTo)+'" onchange="reportTo=this.value;quickReportApplied=false"></label>'+
+ '<label>Categoria / grupo<select onchange="reportCategory=this.value;quickReportApplied=false"><option value="">Todas</option>'+cats.map(c=>'<option value="'+E(c)+'" '+(c===reportCategory?'selected':'')+'>'+E(c)+'</option>').join('')+'</select></label>'+
+ '<label>Pesquisar<input value="'+E(reportSearch)+'" placeholder="Nome, código ou informação" oninput="reportSearch=this.value;quickReportApplied=false"></label></div>'+
+ '<p class="hint">'+E(REPORT_TYPES.find(x=>x[0]===quickReportType)?.[2]||'')+'</p>'+
+ '<div class="ac l" style="margin-top:12px"><button class="p" onclick="quickReportApply()">Aplicar filtros</button><button class="g" onclick="quickReportOpen()">Limpar</button></div>':'';
+ const result=quickReportApplied?'<div class="card" style="margin-top:14px"><div class="kp"><div><small>Registros encontrados</small><b>'+rows.length+'</b></div><div><small>Relatório</small><b style="font-size:14px">'+E(reportTitle())+'</b></div></div>'+
+ (rows.length?'<div class="ac l"><button class="p" onclick="reportPreview()">Visualizar</button><button class="g" onclick="reportPDF()">Baixar PDF</button><button class="g" onclick="reportCSV()">Baixar planilha</button><button class="g" onclick="reportPrint()">Imprimir</button><button class="g" onclick="reportWhatsApp()">WhatsApp</button></div>':'<p class="hint">Nenhum registro encontrado com esses filtros. Altere a pesquisa e tente novamente.</p>')+'</div>':'';
+ show('<h3>Relatório PDF / Planilha</h3><p class="hint">Selecione primeiro o tipo de relatório. Os filtros e as opções de visualização e exportação aparecem depois.</p>'+
+ '<label class="w2">O que deseja consultar?<select onchange="quickReportChoose(this.value)"><option value="">Selecione um relatório...</option>'+opts+'</select></label>'+details+result+
+ '<div class="ac" style="margin-top:16px"><button class="g" onclick="cm()">Fechar</button></div>');
+}
+
+['produtos','clientes','historico','financas','estatisticas'].forEach(k=>{const f=P[k];P[k]=()=>`<div class=bar style="justify-content:flex-end"><button class=g onclick="quickReportOpen()">⬇ Relatório PDF / Planilha</button></div>`+f()});
 function exemplos(){[['Câmera Bullet Full HD 2MP','Câmeras',139.9,85],['Câmera Dome Wi-Fi 360°','Câmeras',229.9,150],['DVR 8 canais','Gravadores',489,350],['HD 1TB para DVR','Armazenamento',289.9,210],['Fonte 12V 2A','Acessórios',29.9,15],['Cabo coaxial (metro)','Cabos',3.5,1.8],['Kit 4 câmeras','Kits',1290,900],['Instalação (mão de obra)','Serviços',0,0],['Manutenção de alarme','Serviços',0,0],['Produto sem preço','Diversos',0,0]].forEach((a,i)=>S.p.push({id:uid(),cod:'2000'+(10+i),n:a[0],cat:a[1],pr:a[2],cu:a[3],st:a[2]?20:'',un:a[1]=='Serviços'?'Serviço':'Unidade',co:a[2]?'Sim':'Não'}));if(!S.c.length)S.c.push({id:uid(),n:'Cliente Exemplo',doc:'',tel:'',sd:0});save();T('Exemplos inseridos — itens sem preço pedem o valor na venda');pg()}
 /* catálogo */
 function catPdf(m){const K=JP();if(!K)return;const g=S.g,l=S.p.filter(x=>x.co=='Sim'),d=new K(),hd=()=>{try{d.addImage(LOGO,'JPEG',10,8,18,18)}catch(e){}d.setFont('helvetica','bold');d.setFontSize(15);d.text(g.nome,32,15);d.setFont('helvetica','normal');d.setFontSize(9);d.text(['Catálogo de produtos',[g.zap&&'WhatsApp: '+g.zap,g.end].filter(Boolean).join(' · ')],32,20)};hd();let y=34;
