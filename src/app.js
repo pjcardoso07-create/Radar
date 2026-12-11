@@ -579,18 +579,11 @@ function quoteRecord(customer){
 function quoteFinish(){
  if(!cart.length)return T('Selecione ao menos um produto para montar o orçamento.');
  const c=S.c.find(x=>x.id==cli);
- const customer=c?{id:c.id,nome:c.n,doc:c.doc,tel:c.tel,end:c.end}:quoteCustomer;
- const openPreview=v=>{
-  const now=D(),items=cart.map(i=>({...i}));
-  const s={id:'preview-'+uid(),k:'or',serie:'ORÇAMENTO',dia:now,cli:v.id||'',nome:v.nome||'',doc:v.doc||'',tel:v.tel||'',end:v.end||'',items,val:7,desc:disc||0,cond:'Orçamento sem compromisso. Não representa venda, reserva ou baixa de estoque.',stt:'Pré-visualização',quote:true};
-  // Documento temporário: não grava em S.or, não incrementa numeração e não registra venda.
-  quoteShowActions(s);
- };
- if(c){openPreview(customer);return}
- modal('Dados do cliente (opcional)',[['nome','Nome do cliente'],['tel','Telefone / WhatsApp','tel'],['doc','CPF / CNPJ'],['end','Endereço']],quoteCustomer,v=>{
-  quoteCustomer={nome:String(v.nome||'').trim(),tel:v.tel||'',doc:v.doc||'',end:v.end||''};
-  openPreview(quoteCustomer);
- });
+ const v=c?{id:c.id,nome:c.n,doc:c.doc,tel:c.tel,end:c.end}:quoteCustomer;
+ const now=D(),items=cart.map(i=>({...i}));
+ const preview={id:'preview-'+uid(),k:'or',serie:'ORÇAMENTO',dia:now,cli:v.id||'',nome:v.nome||'',doc:v.doc||'',tel:v.tel||'',end:v.end||'',items,val:7,desc:disc||0,cond:'Orçamento sem compromisso. Não representa venda, reserva ou baixa de estoque.',stt:'Pré-visualização',quote:true};
+ // Abre diretamente o cupom. Cliente é opcional; não exibe formulário nem grava o orçamento.
+ quoteShowActions(preview);
 }
 function saveQuoteDraft(){
  if(!cart.length)return T('Selecione ao menos um produto para montar o orçamento.');
