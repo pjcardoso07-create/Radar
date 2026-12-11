@@ -593,7 +593,7 @@ function saveQuoteDraft(){
  quoteShowActions(r);
 }
 function quoteLines(s){
- const lines=recL({...s,n:s.serie,sub:s.items.reduce((a,i)=>a+i.pr*i.q,0),tot:tw(s),pay:'ORÇAMENTO',pago:0,troco:0,parc:1,u:CUN(),tipo:'quote'});
+ const lines=recL({...s,quote:false,n:s.serie,sub:s.items.reduce((a,i)=>a+i.pr*i.q,0),tot:tw(s),pay:'ORÇAMENTO',pago:0,troco:0,parc:1,u:CUN(),tipo:'quote'});
  const out=lines.filter(x=>!(x.t==='lr'&&['Pagamento','Valor pago','Troco'].includes(x.a)));
  const ix=out.findIndex(x=>x.t==='c'&&x.a==='RECIBO DE VENDA');
  if(ix>=0)out[ix].a='ORÇAMENTO · SEM COMPROMISSO';
