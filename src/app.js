@@ -182,16 +182,8 @@ function pReports(){
  <div class="ac l" style="margin-bottom:12px"><button class="p" onclick="reportPreview()">Visualizar selecionados</button><button class="g" onclick="reportPDF()">Baixar PDF</button><button class="g" onclick="reportCSV()">Baixar planilha CSV</button><button class="g" onclick="reportWhatsApp()">WhatsApp</button><button class="g" onclick="reportPrint()">Imprimir</button></div>
  ${rows.length?`<div class="tw"><table class="rt"><thead><tr><th><input type="checkbox" class="sw" ${allSelected?'checked':''} onchange="reportSelectAll(this.checked)"></th>${heads.map(h=>`<th>${E(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td><input type="checkbox" class="sw" ${reportSelected.has(r.id)?'checked':''} onchange="reportToggle('${E(r.id)}',this.checked)"></td>${r.cells.map((v,i)=>`<td data-l="${E(heads[i]||'')}" >${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty('Nenhum registro encontrado','Altere o relatório ou os filtros para consultar outros dados.')}`;
 }
-function reportBuildPDF(){
- const rows=reportChosen();if(!rows.length){T('Não há registros para exportar');return null}
- const J=JP();if(!J)return null;const doc=new J({orientation:reportHeaders().length>6?'landscape':'portrait',unit:'mm',format:'a4'});
- doc.setFontSize(16);doc.text(String(S.g.nome||'R@dar Monitoramento'),14,15);doc.setFontSize(12);doc.text(reportTitle(),14,23);
- doc.setFontSize(9);doc.text('Gerado em '+new Date().toLocaleString('pt-BR')+' · Registros: '+rows.length,14,29);
- doc.autoTable({startY:34,head:[reportHeaders()],body:rows.map(r=>r.cells.map(v=>String(v))),styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[37,133,163]},margin:{left:10,right:10}});
- const pages=doc.internal.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8);doc.text('R@dar · '+p+'/'+pages,doc.internal.pageSize.getWidth()-28,doc.internal.pageSize.getHeight()-7)}
- return doc;
-}
-function reportPDF(){const d=reportBuildPDF();if(d)pd('radar-'+slug(reportTitle())+'-'+D()+'.pdf',d)}
+async function reportBuildPDF(){const rows=reportChosen();if(!rows.length){T('Não há registros para exportar');return null}return await repPdf({t:reportTitle(),cols:reportHeaders(),rows:rows.map(r=>r.cells),foot:null})}
+async function reportPDF(){const d=await reportBuildPDF();if(d)pd('radar-'+slug(reportTitle())+'-'+D()+'.pdf',d)}
 function reportCSV(){
  const rows=reportChosen();if(!rows.length)return T('Não há registros para exportar');
  const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -211,7 +203,7 @@ function reportPrint(){
 async function reportWhatsApp(){
  const rows=reportChosen();if(!rows.length)return T('Não há registros para compartilhar');
  const textMsg='*'+(S.g.nome||'R@dar')+'*\n*'+reportTitle()+'*\n'+rows.map(r=>'• '+r.cells.slice(0,4).join(' | ')).join('\n')+'\n\nTotal: '+rows.length+' registro(s).';
- const d=reportBuildPDF();if(!d)return;
+ const d=await reportBuildPDF();if(!d)return;
  const blob=d.output('blob'),file=new File([blob],'radar-'+slug(reportTitle())+'.pdf',{type:'application/pdf'});
  const wa=window.open('about:blank','_blank');
  try{
