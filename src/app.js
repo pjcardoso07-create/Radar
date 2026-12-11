@@ -606,7 +606,7 @@ function quoteLines(s){
  const oldLines=recL;
  recL=s=>s&&s.quote?quoteLines(s):oldLines(s);
 }
-async function quoteThermalDoc(s){
+async async function quoteThermalDoc(s){
  const logo=await logoSemFundo();
  return '<!doctype html><html><head><meta charset="utf-8"><title>'+E(s.serie)+'</title><style>@page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{width:74mm;margin:0 auto;font:11px/1.35 "Courier New",monospace;color:#000}.l{display:flex;justify-content:space-between;gap:4px}hr{border:0;border-top:1px dashed #000}img{display:block;width:48px;height:48px;object-fit:contain;margin:0 auto 5px}</style></head><body><img src="'+logo+'" alt="Logomarca">'+quoteLines(s).map(r=>r.t==='hr'?'<hr>':r.t==='c'?'<div style="text-align:center;'+(r.k?'font-weight:bold':'')+'">'+E(r.a)+'</div>':'<div class="l" style="'+(r.k?'font-weight:bold':'')+'"><span>'+E(r.a)+'</span><span>'+E(r.v||'')+'</span></div>').join('')+'</body></html>';
 }
@@ -615,9 +615,9 @@ async function quoteThermalPdf(s){
  const draw=d=>{let y=5;try{d.addImage(logo,'PNG',w/2-8,y,16,16)}catch(e){}y+=20;d.setFont('courier','normal');d.setFontSize(fs);L.forEach(r=>{if(r.t==='hr'){d.setLineDashPattern([.6,.6],0);d.line(m,y-lh/2,w-m,y-lh/2);y+=lh*.7;return}d.setFont('courier',r.k?'bold':'normal');if(r.t==='c'){d.splitTextToSize(r.a,w-2*m).forEach(t=>{d.text(t,w/2,y,{align:'center'});y+=lh})}else{const v=r.v||'',parts=d.splitTextToSize(r.a,w-2*m-(v?v.length*fs*.22:0));parts.forEach((t,i)=>{d.text(t,m,y);if(!i&&v)d.text(v,w-m,y,{align:'right'});y+=lh})}});return y+5};
  const temp=new K({unit:'mm',format:[w,600]});const h=draw(temp);const d=new K({unit:'mm',format:[w,Math.max(45,h)]});draw(d);return d;
 }
-async function quotePrint(){try{const html=await quoteThermalDoc(window._quote);prt(html)}catch(e){console.error(e);T('Não foi possível abrir a impressão do orçamento.')}}
-async function quoteDownload(){try{const d=await quoteThermalPdf(window._quote);if(!d)return;const blob=d.output('blob'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(window._quote.serie||'orcamento')+'-80mm.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){console.error(e);T('Não foi possível baixar o PDF do orçamento.')}}
-async function quoteShare(){try{const d=await quoteThermalPdf(window._quote);if(!d)return;const f=new File([d.output('blob')],(window._quote.serie||'orcamento')+'-80mm.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Orçamento'});return}await quoteDownload()}catch(e){if(e.name!=='AbortError'){console.error(e);T('Compartilhamento não disponível neste dispositivo. Use Baixar PDF.')}}}
+async async function quotePrint(){try{const html=await quoteThermalDoc(window._quote);prt(html)}catch(e){console.error(e);T('Não foi possível abrir a impressão do orçamento.')}}
+async async function quoteDownload(){try{const d=await quoteThermalPdf(window._quote);if(!d)return;await dl((window._quote.serie||'orcamento')+'-80mm.pdf',d.output('arraybuffer'))}catch(e){console.error(e);T('Não foi possível baixar o PDF do orçamento.')}}
+async async function quoteShare(){try{const d=await quoteThermalPdf(window._quote);if(!d)return;const f=new File([d.output('blob')],(window._quote.serie||'orcamento')+'-80mm.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Orçamento'});return}await quoteDownload()}catch(e){if(e.name!=='AbortError'){console.error(e);T('Compartilhamento não disponível neste dispositivo. Use Baixar PDF.')}}}
 function quoteShowActions(s){
  window._quote=s;cart=[];disc=0;dpct=0;cli='';quoteMode=false;cartOpen=0;pg();
  const c=s.tel?String(s.tel).replace(/\D/g,''):'',wa='https://wa.me/'+(c.length<=11&&c?'55':'')+c+'?text='+encodeURIComponent([S.g.nome,s.serie,'ORÇAMENTO · SEM COMPROMISSO','Cliente: '+(s.nome||'Não informado'),...s.items.map(i=>i.q+' x '+i.n+' — '+R(i.pr*i.q)),'Total: '+R(tw(s)),'Validade: '+fd(addD(s.dia,+s.val||7)),'Não representa venda nem reserva de estoque.'].join('\n'));
