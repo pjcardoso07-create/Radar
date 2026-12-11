@@ -544,8 +544,8 @@ let quoteMode=false,quoteCustomer={nome:'',tel:'',doc:'',end:''};
  const pv=P.vendedor;
  P.vendedor=()=>{
   let h=pv();
-  h=h.replace('<option value="">Categorias</option>','<option value="">Categorias</option><option value="__orcamento__" '+(quoteMode?'selected':'')+'>Orçamento</option>');
-  h=h.replace('onchange="catf=this.value;pg()"',"onchange=\"quoteMode=this.value==='__orcamento__';catf=quoteMode?'':this.value;pg()\"");
+  // Seletor Venda/Orçamento ao lado do carrinho; categorias continuam apenas como filtro de produtos.
+  h=h.replace('<h3>Carrinho <span class=x', '<h3>Carrinho <select aria-label="Tipo de atendimento" style="width:auto;max-width:125px;margin-left:8px" onchange="quoteMode=this.value===\'quote\';pg()"><option value="sale" '+(!quoteMode?'selected':'')+'>Venda</option><option value="quote" '+(quoteMode?'selected':'')+'>Orçamento</option></select> <span class=x');
   h=h.replace('<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>',
    quoteMode?'<button class=g onclick="saveQuoteDraft()">Salvar orçamento</button><button class=p onclick="quoteFinish()">Finalizar orçamento</button>':'<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>');
   if(quoteMode){
