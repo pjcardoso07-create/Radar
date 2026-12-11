@@ -1,0 +1,21 @@
+{
+  "name": "R@dar Monitoramento · PDV",
+  "short_name": "R@dar",
+  "description": "Sistema de gestão, vendas e monitoramento R@dar",
+  "lang": "pt-BR",
+  "id": "/Radar/",
+  "start_url": "/Radar/",
+  "scope": "/Radar/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#11172e",
+  "theme_color": "#1d2340",
+  "icons": [
+    {
+      "src": "/Radar/radar-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
