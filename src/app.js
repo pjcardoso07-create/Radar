@@ -404,7 +404,7 @@ const REPORT_TYPES = [
  ['orders','Pedidos em aberto','Pedidos salvos e ainda não finalizados.'],
  ['users','Usuários e desempenho','Usuários cadastrados e quantidade de vendas.']
 ];
-let reportType='stock-low', reportCategory='', reportFrom='', reportTo='', reportSearch='', reportSelected=new Set();
+let reportType='stock-low', reportCategory='', reportFrom='', reportTo='', reportSearch='', reportSelected=new Set(), reportSelectionActive=false;
 function reportRows(){
  const fmt=v=>v==null||v===''?'—':v, dateOk=d=>(!reportFrom||!d||d>=reportFrom)&&(!reportTo||!d||d<=reportTo);
  let rows=[];
@@ -449,22 +449,22 @@ function reportHeaders(){
 }
 function reportTitle(){return REPORT_TYPES.find(x=>x[0]===reportType)?.[1]||'Relatório'}
 function reportCategories(){return [...new Set(reportRows().map(r=>r.category).filter(Boolean))].sort()}
-function reportSelectAll(on){reportSelected=on?new Set(reportRows().map(r=>r.id)):new Set();pg()}
-function reportToggle(id,on){if(on)reportSelected.add(id);else reportSelected.delete(id);pg()}
-function reportChosen(){const rows=reportRows();return reportSelected.size?rows.filter(r=>reportSelected.has(r.id)):rows}
+function reportSelectAll(on){reportSelectionActive=true;reportSelected=on?new Set(reportRows().map(r=>r.id)):new Set();pg()}
+function reportToggle(id,on){reportSelectionActive=true;if(on)reportSelected.add(id);else reportSelected.delete(id);pg()}
+function reportChosen(){const rows=reportRows();return reportSelectionActive?rows.filter(r=>reportSelected.has(r.id)):rows}
 function pReports(){
  const rows=reportRows(),heads=reportHeaders(),chosen=reportChosen(),cats=reportCategories();
  const allSelected=rows.length>0&&rows.every(r=>reportSelected.has(r.id));
  return `<div class="card" style="margin-bottom:14px">
  <h3 style="margin:0 0 6px">Central de relatórios</h3><p class="hint">Escolha um relatório, aplique filtros e selecione somente os registros que deseja visualizar, baixar ou compartilhar.</p>
  <div class="fg">
- <label class="w2">Relatório<select onchange="reportType=this.value;reportCategory='';reportSelected=new Set();pg()">${REPORT_TYPES.map(x=>`<option value="${x[0]}" ${x[0]===reportType?'selected':''}>${x[1]}</option>`).join('')}</select></label>
+ <label class="w2">Relatório<select onchange="reportType=this.value;reportCategory='';reportSelected=new Set();reportSelectionActive=false;pg()">${REPORT_TYPES.map(x=>`<option value="${x[0]}" ${x[0]===reportType?'selected':''}>${x[1]}</option>`).join('')}</select></label>
  <label>Data inicial<input type="date" value="${reportFrom}" onchange="reportFrom=this.value;reportSelected=new Set();pg()"></label>
  <label>Data final<input type="date" value="${reportTo}" onchange="reportTo=this.value;reportSelected=new Set();pg()"></label>
  <label>Categoria / grupo<select onchange="reportCategory=this.value;reportSelected=new Set();pg()"><option value="">Todas</option>${cats.map(c=>`<option value="${E(c)}" ${c===reportCategory?'selected':''}>${E(c)}</option>`).join('')}</select></label>
  <label>Pesquisar<input value="${E(reportSearch)}" placeholder="Nome, código ou informação" oninput="reportSearch=this.value;reportSelected=new Set();pg()"></label>
  </div><p class="hint">${REPORT_TYPES.find(x=>x[0]===reportType)?.[2]||''} Para produtos sem mínimo cadastrado, o alerta considera 5 unidades como referência.</p>
- <div class="ac l"><button class="g s" onclick="reportSelectAll(true)">Selecionar todos</button><button class="g s" onclick="reportSelectAll(false)">Desmarcar todos</button><button class="g s" onclick="reportSelected=new Set();reportFrom='';reportTo='';reportCategory='';reportSearch='';pg()">Limpar filtros</button></div>
+ <div class="ac l"><button class="g s" onclick="reportSelectAll(true)">Selecionar todos</button><button class="g s" onclick="reportSelectAll(false)">Desmarcar todos</button><button class="g s" onclick="reportSelected=new Set();reportSelectionActive=false;reportFrom='';reportTo='';reportCategory='';reportSearch='';pg()">Limpar filtros</button></div>
  </div>
  <div class="kp"><div><small>Registros encontrados</small><b>${rows.length}</b></div><div><small>Selecionados para exportação</small><b>${chosen.length}</b></div><div><small>Relatório</small><b style="font-size:14px">${E(reportTitle())}</b></div></div>
  <div class="ac l" style="margin-bottom:12px"><button class="p" onclick="reportPreview()">Visualizar selecionados</button><button class="g" onclick="reportPDF()">Baixar PDF</button><button class="g" onclick="reportCSV()">Baixar planilha CSV</button><button class="g" onclick="reportWhatsApp()">WhatsApp</button><button class="g" onclick="reportPrint()">Imprimir</button></div>
@@ -501,11 +501,12 @@ async function reportWhatsApp(){
  const textMsg='*'+(S.g.nome||'R@dar')+'*\n*'+reportTitle()+'*\n'+rows.map(r=>'• '+r.cells.slice(0,4).join(' | ')).join('\n')+'\n\nTotal: '+rows.length+' registro(s).';
  const d=reportBuildPDF();if(!d)return;
  const blob=d.output('blob'),file=new File([blob],'radar-'+slug(reportTitle())+'.pdf',{type:'application/pdf'});
+ const wa=window.open('about:blank','_blank');
  try{
-  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:reportTitle(),text:textMsg,files:[file]});T('Compartilhamento aberto');return}
- }catch(e){if(e.name==='AbortError')return}
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:reportTitle(),text:textMsg,files:[file]});if(wa)wa.close();T('Compartilhamento aberto');return}
+ }catch(e){if(e.name==='AbortError'){if(wa)wa.close();return}}
  pd('radar-'+slug(reportTitle())+'-'+D()+'.pdf',d);
- window.open('https://wa.me/?text='+encodeURIComponent(textMsg),'_blank','noopener');
+ if(wa)wa.location.href='https://wa.me/?text='+encodeURIComponent(textMsg);
  T('PDF baixado. Anexe o arquivo na conversa do WhatsApp.');
 }
 // O acesso à central fica disponível em qualquer módulo pelo menu lateral.
