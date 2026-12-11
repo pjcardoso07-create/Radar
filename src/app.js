@@ -399,7 +399,34 @@ d.setFillColor(...GD);d.roundedRect(150,y+4,50,14,2,2,'F');d.setTextColor(0);d.s
 d.setFont('helvetica','bold');d.setFontSize(8);d.setTextColor(...NV);tx('RECIBO · PARCELA '+p.k+' DE '+a.n,78,y+25);d.setFont('helvetica','normal');d.setTextColor(40);tx(['Cliente: '+(c.n||'')+(c.doc?' · '+c.doc:''),'Vencimento: '+fd(p.ven)+'   ·   Compra: '+R(a.base)+'   ·   Total do crediário: '+R(a.total),'Recebi a importância de '+R(p.v)+' referente à parcela '+p.k+'/'+a.n+'.'],78,y+30,{maxWidth:96});
 d.setDrawColor(90);d.line(78,y+53,125,y+53);d.line(130,y+53,172,y+53);d.setFontSize(6.5);tx('Atendente',78,y+56.5);tx('Data do pagamento',130,y+56.5);const pxk=g.pix?pixP(g.pix,g.pixn||g.nome,g.pixc,p.v,'CR'+a.serie.replace(/\D/g,'')+String(p.k).padStart(2,'0')):a.serie+'|'+p.k;d.setFont('helvetica','bold');d.setFontSize(6);d.setTextColor(...NV);tx(g.pix?'PAGUE COM PIX':'ID',187,y+21,{align:'center'});dq(pxk,175,y+23,24);d.setFont('helvetica','normal');d.setFontSize(5.5);d.setTextColor(60);tx(a.serie+'-'+String(p.k).padStart(2,'0'),187,y+51,{align:'center'});y+=62});
 for(let i=1;i<=d.getNumberOfPages();i++){d.setPage(i);d.setFontSize(6.5);d.setTextColor(120);tx('Desenvolvido por Cardoso’sSystem · Suporte (91) 98603-0228 · Instagram @cardosossystem',105,293,{align:'center'})}return d}
-function carneCapaPdf(a){const K=JP();if(!K)return;const g=S.g,c=S.c.find(x=>x.id==a.cli)||{},d=new K({unit:'mm',format:'a4'});d.setFillColor(29,35,64);d.rect(0,0,210,48,'F');d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(22);d.text('CONTRA CAPA DO CARNÊ',105,22,{align:'center'});d.setFontSize(12);d.text(g.nome||'R@dar Monitoramento',105,32,{align:'center'});d.setTextColor(35,42,70);d.setFontSize(13);d.text('IDENTIFICAÇÃO DA EMPRESA',15,65);d.setFont('helvetica','normal');d.setFontSize(10);d.text([g.nome,g.raz,g.doc&&'CPF/CNPJ: '+g.doc,g.end,g.zap&&'Telefone: '+g.zap].filter(Boolean),15,74,{lineHeightFactor:1.6});d.setFont('helvetica','bold');d.setFontSize(13);d.text('IDENTIFICAÇÃO DO CLIENTE',15,125);d.setFont('helvetica','normal');d.setFontSize(10);d.text([c.n,c.doc&&'CPF: '+c.doc,c.tel&&'Celular: '+c.tel,c.end&&'Endereço: '+c.end,c.matricula&&'Matrícula: '+c.matricula,'Contrato: '+(c.contrato||'—'),'Carnê: '+a.serie].filter(Boolean),15,134,{lineHeightFactor:1.6});d.setFillColor(230,180,34);d.roundedRect(12,195,186,42,4,4,'F');d.setTextColor(20);d.setFont('helvetica','bold');d.setFontSize(11);d.text('CHAVE PIX PARA PAGAMENTO',105,207,{align:'center'});d.setFontSize(20);d.text('(91) 9 9969-6605',105,222,{align:'center'});d.setFont('helvetica','normal');d.setFontSize(8);d.text('Confira os dados antes de efetuar o pagamento.',105,231,{align:'center'});d.setTextColor(100);d.setFontSize(8);d.text('Desenvolvido por Cardoso’sSystem',105,285,{align:'center'});return d}
+function carneCapaPdf(a){
+ const K=JP();if(!K)return;
+ const g=S.g,c=S.c.find(x=>x.id==a.cli)||{},d=new K({unit:'mm',format:[190,62]});
+ const tx=(t,x,y,o)=>d.text(String(t||''),x,y,o||{});
+ // A contracapa usa o mesmo formato físico de cada via destacável do carnê.
+ d.setFillColor(29,35,64);d.rect(0,0,190,15,'F');
+ try{d.addImage(LOGO,'JPEG',5,2,11,11)}catch(e){}
+ d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(10);
+ tx(g.nome||'R@dar',20,7);d.setFontSize(6.5);d.setFont('helvetica','normal');
+ tx('CONTRACAPA DO CARNÊ · '+a.serie,20,11);
+ d.setTextColor(29,35,64);d.setFont('helvetica','bold');d.setFontSize(7);
+ tx('IDENTIFICAÇÃO DO CLIENTE',6,21);
+ d.setFont('helvetica','normal');d.setFontSize(7);d.setTextColor(35);
+ const left=[c.n&&'Nome: '+c.n,c.doc&&'CPF/CNPJ: '+c.doc,c.tel&&'Telefone: '+c.tel,c.end&&'Endereço: '+c.end].filter(Boolean);
+ d.text(left.length?left:['Cliente não identificado'],6,26,{maxWidth:88,lineHeightFactor:1.25});
+ d.setFont('helvetica','bold');d.setFontSize(7);d.setTextColor(29,35,64);
+ tx('DADOS DO CREDIÁRIO',103,21);
+ d.setFont('helvetica','normal');d.setFontSize(7);d.setTextColor(35);
+ const first=a.par?.[0],last=a.par?.[a.par.length-1];
+ const right=['Compra: '+fd(a.dia),'Valor da compra: '+R(a.base),'Parcelamento: '+a.n+' x de '+R(a.pv),'Total: '+R(a.total),'Vencimentos: '+(first?fd(first.ven):'—')+' a '+(last?fd(last.ven):'—')];
+ d.text(right,103,26,{maxWidth:82,lineHeightFactor:1.25});
+ d.setDrawColor(190,195,205);d.setLineDashPattern([1,1],0);d.line(96,18,96,56);d.setLineDashPattern([],0);
+ d.setFont('helvetica','bold');d.setFontSize(6);d.setTextColor(80);
+ tx('LOJA',6,53);d.setFont('helvetica','normal');d.setFontSize(6);
+ tx([g.raz,g.doc&&'CNPJ/CPF: '+g.doc,g.zap&&'Tel: '+g.zap,g.end].filter(Boolean).join(' · ')||g.nome,18,53,{maxWidth:165});
+ if(g.pix){d.setFont('helvetica','bold');d.setFontSize(6);d.setTextColor(29,35,64);tx('CHAVE PIX:',6,59);d.setFont('helvetica','normal');d.setTextColor(35);tx(g.pix,25,59,{maxWidth:160})}
+ return d
+}
 function docPdf(w){const K=JP();if(!K)return;const g=S.g,sv=w.k=='sv',d=new K({unit:'mm',format:'a4'}),tx=(t,x,y,o)=>d.text(t,x,y,o);wm(d);d.setFillColor(...NV);d.rect(0,0,210,32,'F');try{d.addImage(LOGO,'JPEG',10,5,22,22)}catch(e){}
 d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(14);tx(g.nome,36,11);d.setFont('helvetica','normal');d.setFontSize(7.5);tx([g.raz,g.doc&&'CNPJ/CPF: '+g.doc,g.end,[g.zap&&'Tel: '+g.zap,g.email].filter(Boolean).join(' · ')].filter(Boolean),36,15.5,{maxWidth:100});
 d.setTextColor(...GD);d.setFont('helvetica','bold');d.setFontSize(15);tx(sv?'NOTA DE SERVIÇO':'ORÇAMENTO',200,12,{align:'right'});d.setTextColor(255);d.setFontSize(9);tx('Nº '+w.serie,200,18,{align:'right'});d.setFont('helvetica','normal');tx('Data: '+fd(w.dia),200,23,{align:'right'});
