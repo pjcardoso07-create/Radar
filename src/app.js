@@ -545,7 +545,7 @@ let quoteMode=false,quoteCustomer={nome:'',tel:'',doc:'',end:''};
  P.vendedor=()=>{
   let h=pv();
   h=h.replace('<option value="">Categorias</option>','<option value="">Categorias</option><option value="__orcamento__" '+(quoteMode?'selected':'')+'>Orçamento</option>');
-  h=h.replace('onchange="catf=this.value;pg()"','onchange="quoteMode=this.value===\\'__orcamento__\\';catf=quoteMode?\\'\\':this.value;pg()"');
+  h=h.replace('onchange="catf=this.value;pg()"',\`onchange="quoteMode=this.value==='__orcamento__';catf=quoteMode?'':this.value;pg()"\`);
   h=h.replace('<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>',
    quoteMode?'<button class=g onclick="saveQuoteDraft()">Salvar orçamento</button><button class=p onclick="quoteFinish()">Finalizar orçamento</button>':'<button class=g onclick=saveO()>Salvar pedido</button><button class=p onclick=fin()>Finalizar venda</button>');
   if(quoteMode){
